@@ -23,6 +23,8 @@ INSERT_SQL = """
 def main():
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
+            # Least privilege: this role can read cities and add observations.
+            cur.execute("SET LOCAL ROLE glote_loader")
             cur.execute("SELECT id, latitude, longitude FROM cities")
             cities = cur.fetchall()
 
