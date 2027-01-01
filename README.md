@@ -22,6 +22,8 @@ locations; adding a city is one config commit.
 - **Raw SQL migrations** — no ORM; schema is the source of truth
 - **Idempotency contracts** — re-running loaders is safe
 - **Schema validation** — the pipeline asserts contracts, not just runs
+- **Least-privilege access** — row level security on every table; the loader and the
+  renderer each run as a role that can do only its own job
 
 ## Roadmap (v1.0)
 - [x] Repo init + .gitignore
@@ -44,6 +46,28 @@ pipeline is **database-agnostic** — point `DATABASE_URL` at any Postgres and t
 tests, and renderer run unchanged. The tests (hermetic CI container) and the dashboard
 (static HTML) never depend on that hosted DB at all.
 
+## Access control
+Row level security is enabled on every table, including `schema_migrations`.
+
+| Role | `cities` | `weather_observations` |
+| --- | --- | --- |
+| `glote_reader` (render.py) | read | read |
+| `glote_loader` (load_weather.py) | read | read, insert |
+| anyone else | nothing | nothing |
+
+Each script connects with `DATABASE_URL` and immediately steps down with `SET LOCAL ROLE`,
+so a bug in the renderer cannot write and a bug in the loader cannot rewrite history. Roles
+with no policy are denied by default, which on Supabase includes the `anon` and
+`authenticated` roles behind the Data API.
+
+`tests/test_access.py` tries to break these rules on every pull request: the reader
+attempting to write, the loader attempting to update or delete, and a role that holds every
+table privilege but matches no policy. The tests create a temporary role and roll everything
+back, so the connecting user needs permission to create roles.
+
+The data here is public weather, so the policies are scoped by role, not by row owner.
+Separating rows between tenants is not demonstrated.
+
 ## v1.1 backlog
 - Earthquake fetcher + nearby-city haversine SQL (the original "current affairs" angle)
 - Showcase additional cities in the live demo (Seattle, Brazil, England, Poland) — each addition a
@@ -52,7 +76,6 @@ one-commit feature demo
 - News feed integration
 - Mobile-friendly dashboard CSS
 - Neon branching for per-PR database isolation
-- Dedicated DB roles with least-privilege grants
 
 ## Stack
 Python · psycopg v3 · Supabase Postgres · GitHub Actions · Jinja2 · raw SQL

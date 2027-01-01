@@ -19,6 +19,8 @@ def main():
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         with conn.cursor(row_factory=dict_row) as cur:
+            # Least privilege: this role can only read.
+            cur.execute("SET LOCAL ROLE glote_reader")
             cur.execute(sql)
             cities = cur.fetchall()
 
